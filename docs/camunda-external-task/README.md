@@ -177,7 +177,9 @@ The repo's worker image `ghcr.io/nightbaker/fleans-plugins` includes this plugin
 the API on port 8080; [Run the worker](../../README.md#run-the-worker) has the compose
 override and the engine settings. The plugin reports to the engine over REST at
 `Fleans__ExternalTaskWorker__EngineUrl`, with `Fleans__ExternalTaskWorker__AccessToken` as bearer
-token when the API has authentication on. The plugin's own settings:
+token when the API has authentication on. That token needs the `operator` role, because the REST
+calls read variables and complete or fail activities; run this plugin as its own deployment so the
+other plugins can use a `worker` token (see [Tokens for the worker](../../README.md#tokens-for-the-worker)). The plugin's own settings:
 
 | Setting | Default | Meaning |
 |---|---|---|

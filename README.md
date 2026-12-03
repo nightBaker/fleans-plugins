@@ -46,10 +46,30 @@ The Helm chart runs this image with `plugins.enabled=true`.
 | Setting | Default | Meaning |
 |---|---|---|
 | `Fleans__ExternalTaskWorker__EngineUrl` | *required* | The Fleans API base URL. |
-| `Fleans__ExternalTaskWorker__AccessToken` | — | Bearer token, for an API with authentication on. Also used for the Camunda plugin's REST calls. |
+| `Fleans__ExternalTaskWorker__AccessToken` | — | Bearer token, for an API with authentication on. Also used for the Camunda plugin's REST calls. Which roles and task types it needs: [Tokens for the worker](#tokens-for-the-worker). |
 | `Fleans__ExternalTaskWorker__UseGrpcWeb` | `true` | gRPC-Web over HTTP/1.1, which works against any API endpoint. `false` for HTTP/2 endpoints; the Camunda plugin's REST calls then use HTTP/2 too. |
 | `Fleans__ExternalTaskWorker__MaxConcurrentTasks` | `32` | Tasks run at the same time in this process. |
 | `Plugins__Enabled` | *all* | Comma-separated plugins to run: `rest-caller`, `camunda-external-task`, `javascript`. Unset runs every plugin; an unknown name fails startup. Use it to run one image as separate deployments — for example JavaScript on its own, hardened (see [docs/javascript](docs/javascript/README.md#run-the-worker)). |
+
+### Tokens for the worker
+
+With authentication on, Fleans checks which task types a token may run (Fleans
+[#1168](https://github.com/nightBaker/fleans/issues/1168), *External-task workers* on the Fleans
+authorization page). Give the host its own client-credentials client with the `worker` role and a
+`fleans_task_types` claim that lists the task types of the plugins it runs:
+
+| Plugin | Task type to grant | Role |
+|---|---|---|
+| `rest-caller` | `rest-call` | `worker` |
+| `javascript` | `fleans.script.javascript` | `worker` |
+| `camunda-external-task` | `camunda:*` | `operator`: the plugin reads variables and completes tasks over the Fleans REST API, which `worker` does not open |
+
+For example, a host with `Plugins__Enabled=rest-caller,javascript` needs
+`{"roles": ["worker"], "fleans_task_types": ["rest-call", "fleans.script.javascript"]}`. A
+`Subscribe` with a task type outside the grant fails with `PermissionDenied`, and the host keeps
+retrying. To keep `operator` away from the other plugins, run the Camunda plugin as its own
+deployment with `Plugins__Enabled=camunda-external-task` and its own client. All replicas of one
+deployment must use the same client, since a task can only be reported by the client it was sent to.
 
 Delivery is at-least-once: a task can run again after a dropped connection or a timeout, which is
 why a plugin keys side effects by the activity instance id. A task whose type has no connected
