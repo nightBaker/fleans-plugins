@@ -80,6 +80,36 @@ public class PluginOneLinerTests
     }
 
     [TestMethod]
+    public void Anonymous_api_with_an_engine_token_fails_at_startup()
+    {
+        // Arrange — the engine has authentication on, the Camunda API has none.
+        var builder = Builder(("Fleans:ExternalTaskWorker:AccessToken", "token"));
+
+        // Act & Assert
+        var ex = Assert.ThrowsExactly<InvalidOperationException>(() => builder.AddCamundaExternalTaskPlugin());
+        Assert.Contains("CamundaExternalTasks:AllowAnonymous", ex.Message);
+    }
+
+    [TestMethod]
+    [DataRow("CamundaExternalTasks:AllowAnonymous", "true", null, null, DisplayName = "Explicit opt-out")]
+    [DataRow("CamundaExternalTasks:BasicAuth:Username", "demo", "CamundaExternalTasks:BasicAuth:Password", "s3cret",
+        DisplayName = "Basic authentication")]
+    public void Engine_token_with_basic_auth_or_opt_out_starts(string key, string value, string? key2, string? value2)
+    {
+        // Arrange
+        var settings = new List<(string, string)> { ("Fleans:ExternalTaskWorker:AccessToken", "token"), (key, value) };
+        if (key2 is not null)
+            settings.Add((key2, value2!));
+        var builder = Builder(settings.ToArray());
+
+        // Act
+        builder.AddCamundaExternalTaskPlugin();
+
+        // Assert — no exception; the host builds.
+        Assert.IsNotNull(builder.Build());
+    }
+
+    [TestMethod]
     public void Missing_connection_string_fails_at_startup()
     {
         var builder = WebApplication.CreateBuilder();

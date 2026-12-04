@@ -1,5 +1,7 @@
 using Fleans.ExternalTasks.Sdk;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Fleans.Plugins.RestCaller;
 
@@ -36,11 +38,24 @@ public static class RestCallerServiceCollectionExtensions
         // MaxResponseContentBufferSize is the worker-wide body ceiling. The handler reads it and
         // enforces min(ceiling, maxResponseBytes) itself with a bounded stream read (it sends with
         // ResponseHeadersRead, so HttpClient does not apply the cap on its own).
+        // RestCaller:AllowedHosts / AllowLoopback / AllowLinkLocal / AllowPrivateNetworks.
+        // A host without configuration (a bare ServiceCollection) gets the defaults.
+        services.AddOptions<RestCallerOptions>().Configure<IServiceProvider>((options, sp) =>
+            sp.GetService<IConfiguration>()?.GetSection(RestCallerOptions.SectionName).Bind(options));
+
         services.AddHttpClient<RestCallerHandler>(client =>
-        {
-            client.Timeout = Timeout.InfiniteTimeSpan;
-            client.MaxResponseContentBufferSize = DefaultMaxResponseContentBufferSize;
-        });
+            {
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.MaxResponseContentBufferSize = DefaultMaxResponseContentBufferSize;
+            })
+            .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
+            {
+                // A redirect would take the request to a host the task did not name (and the
+                // allow-list did not see): a 3xx is returned to the process as it is.
+                AllowAutoRedirect = false,
+                // The address rules, applied to what the host name resolves to.
+                ConnectCallback = new RestCallerAddressGuard(sp.GetRequiredService<IOptions<RestCallerOptions>>().Value).ConnectAsync,
+            });
 
         // After AddHttpClient: the SDK's TryAdd keeps the typed client's registration of the handler.
         services.AddExternalTaskHandler<RestCallerHandler>(

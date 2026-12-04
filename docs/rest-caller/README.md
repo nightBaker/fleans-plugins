@@ -44,7 +44,7 @@ for the worker process, or start from
 
 | Name | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `url` | `String` | yes | — | Absolute URI |
+| `url` | `String` | yes | — | Absolute `http` or `https` URI. The worker decides which targets are reachable: see [Which targets a process may call](#which-targets-a-process-may-call) |
 | `method` | `String` | yes | `GET` | One of GET / POST / PUT / PATCH / DELETE / HEAD / OPTIONS |
 | `headers` | `Map<String>` | no | `null` | Each `(name, value)` pair sent as a header. Names must be RFC 7230 tokens (letters, digits, and ``!#$%&'*+-.^_`|~``); names and values must not contain CR or LF — otherwise the activity fails with `code="400"` before any request is sent. **v1 only sources from a workflow variable** (e.g. `<fleans:input source="=requestHeaders" target="headers" />`). |
 | `body` | `MultilineString` | no | `null` | Sent verbatim. If non-empty and no `Content-Type` header is supplied, defaults to `application/json` |
@@ -68,6 +68,8 @@ above is rejected the same way.
 | Network error (`HttpRequestException` / `IOException`, including a connection drop while the body downloads) | `"502"` | `ex.Message` |
 | Success response with a body larger than `maxResponseBytes` (or the 8 MiB worker ceiling) | `"502"` | `"response body … exceeds limit of N bytes"` |
 | Timeout (per `timeoutSec`, covering the body download too) | `"504"` | `"timeout after Ns calling <uri>"` |
+| Target not allowed by the worker (`RestCaller` settings: host not in the allow-list, loopback / link-local / private address, scheme other than `http`/`https`) | `"400"` | `"url is not allowed: <reason>"` |
+| Redirect (`3xx`) — redirects are **not followed** | `<status>` (e.g. `"302"`) | as for any status outside `successCodes`; the `Location` header is in `__response.headers` when the code is listed in `successCodes` |
 | Bad URL / unsupported method / `timeoutSec` out of `[1, 300]` / `maxResponseBytes` < 1 / invalid header (CR or LF, non-token name, unparseable `Content-Type`) | `"400"` | descriptive message |
 
 Workflow authors route via boundary error events with `errorCode="404"`, `errorCode="504"`, etc.
@@ -78,6 +80,28 @@ Response bodies are buffered in memory and capped at **8 MiB** (`RestCallerServi
 services.AddRestCallerPlugin();
 services.AddHttpClient<RestCallerHandler>(c => c.MaxResponseContentBufferSize = 64L * 1024 * 1024);
 ```
+
+## Which targets a process may call
+
+A process chooses the `url`, often from its variables, and the response comes back as a process
+variable. Without limits, whoever can start an instance could read whatever the worker can reach:
+a cloud provider's metadata service, an admin port on the worker's own host, internal services.
+The worker therefore applies these rules to every call (configuration section `RestCaller`):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RestCaller__AllowedHosts__0`, `__1`, … | *empty: any host* | Hosts a `url` may name: an exact name (`api.example.com`) or a suffix (`*.example.com`, which does not match `example.com` itself). **Set this in production** when you know which services processes call. |
+| `RestCaller__AllowLoopback` | `false` | Allow `127.0.0.0/8`, `::1` and `0.0.0.0`. |
+| `RestCaller__AllowLinkLocal` | `false` | Allow `169.254.0.0/16` and `fe80::/10`, where cloud metadata services live. |
+| `RestCaller__AllowPrivateNetworks` | `true` | Allow `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` and `fc00::/7`. On by default because calling services inside the cluster is the common case; turn it off, or use `AllowedHosts`, when process authors must not reach them. |
+
+The address rules apply to the address the connection is opened to, after DNS resolution, so a
+public name that resolves to a blocked address is refused too. Redirects are not followed: a
+redirect would take the request to a host the task did not name. If the worker sends its traffic
+through an HTTP proxy (`HTTPS_PROXY`), the proxy resolves the target and the address rules see
+only the proxy: restrict targets on the proxy as well.
+
+Logs and failure messages carry the URL without its query string and user info.
 
 ## Worked example
 

@@ -16,8 +16,13 @@ public static class CamundaExternalTaskPluginExtensions
     /// <item><c>ConnectionStrings:camunda-external-tasks</c> (required) and
     /// <c>CamundaExternalTasks:Provider</c> = <c>Postgres</c> (default) | <c>Sqlite</c> — the external-task table;</item>
     /// <item><c>CamundaExternalTasks:Incidents</c> — see <see cref="CamundaExternalTaskOptions.Incidents"/>;</item>
-    /// <item><c>CamundaExternalTasks:BasicAuth:Username</c> / <c>:Password</c> — both or neither; anonymous when unset.</item>
+    /// <item><c>CamundaExternalTasks:BasicAuth:Username</c> / <c>:Password</c> — both or neither;</item>
+    /// <item><c>CamundaExternalTasks:AllowAnonymous</c> — <c>true</c> serves the API without basic
+    /// authentication even though the engine has authentication on (see below).</item>
     /// </list>
+    /// With <c>Fleans:ExternalTaskWorker:AccessToken</c> set, the plugin reports to the engine with
+    /// that token's rights, so an anonymous <c>/engine-rest</c> would hand them to anyone who reaches
+    /// the port: startup fails unless basic authentication or <c>AllowAnonymous</c> is configured.
     /// The <c>/engine-rest</c> API is mapped when the host's pipeline is built. Hosts that need more
     /// control use <see cref="CamundaExternalTaskServiceCollectionExtensions.AddCamundaExternalTasks"/>
     /// and <see cref="CamundaExternalTaskEndpoints.MapCamundaExternalTaskApi"/> directly.
@@ -39,6 +44,16 @@ public static class CamundaExternalTaskPluginExtensions
         if (string.IsNullOrEmpty(username) != string.IsNullOrEmpty(password))
             throw new InvalidOperationException(
                 "Set both CamundaExternalTasks:BasicAuth:Username and CamundaExternalTasks:BasicAuth:Password, or neither.");
+
+        var engineHasAuthentication = !string.IsNullOrEmpty(configuration["Fleans:ExternalTaskWorker:AccessToken"]);
+        var allowAnonymous = string.Equals(
+            configuration["CamundaExternalTasks:AllowAnonymous"], "true", StringComparison.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(username) && engineHasAuthentication && !allowAnonymous)
+            throw new InvalidOperationException(
+                "The Camunda external-task API would be anonymous while the plugin reports to the engine with " +
+                "Fleans:ExternalTaskWorker:AccessToken: anyone who reaches /engine-rest could read task variables " +
+                "and complete tasks with that token's rights. Set CamundaExternalTasks:BasicAuth:Username and " +
+                ":Password, or CamundaExternalTasks:AllowAnonymous=true when another layer authenticates callers.");
 
         builder.Services.AddCamundaExternalTasks(configureDb,
             o => o.Incidents = configuration.GetValue("CamundaExternalTasks:Incidents", false));

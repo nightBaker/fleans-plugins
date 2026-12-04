@@ -17,7 +17,7 @@ public class RestCallerHandlerCancellationTests
 {
     private static RestCallerHandler MakeHandler(HttpMessageHandler messageHandler) =>
         new(new HttpClient(messageHandler) { Timeout = Timeout.InfiniteTimeSpan },
-            NullLogger<RestCallerHandler>.Instance);
+            NullLogger<RestCallerHandler>.Instance, Microsoft.Extensions.Options.Options.Create(new RestCallerOptions { AllowLoopback = true }));
 
     private static ExternalTaskContext Ctx() =>
         new(WorkflowInstanceId: Guid.NewGuid(),
