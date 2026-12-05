@@ -38,6 +38,8 @@ internal sealed class RestCallerAddressGuard(RestCallerOptions options)
             return $"address {address} is loopback (RestCaller:AllowLoopback is off)";
         if (!options.AllowLinkLocal && IsLinkLocal(address))
             return $"address {address} is link-local (RestCaller:AllowLinkLocal is off)";
+        if (!options.AllowLinkLocal && MetadataAddresses.Contains(address))
+            return $"address {address} is a cloud metadata service (RestCaller:AllowLinkLocal is off)";
         if (!options.AllowPrivateNetworks && IsPrivate(address))
             return $"address {address} is in a private network (RestCaller:AllowPrivateNetworks is off)";
         return null;
@@ -83,6 +85,18 @@ internal sealed class RestCallerAddressGuard(RestCallerOptions options)
             ? host.EndsWith(allowed[1..], StringComparison.OrdinalIgnoreCase)
             : string.Equals(allowed, host, StringComparison.OrdinalIgnoreCase);
     }
+
+    // Cloud metadata services that sit outside the link-local ranges, inside ranges that
+    // AllowPrivateNetworks lets through by default: AWS over IPv6, Google Cloud over IPv6,
+    // Alibaba Cloud, Oracle Cloud.
+    private static readonly HashSet<IPAddress> MetadataAddresses =
+    [
+        IPAddress.Parse("fd00:ec2::254"),
+        IPAddress.Parse("fd00:ec2::23"),
+        IPAddress.Parse("fd20:ce::254"),
+        IPAddress.Parse("100.100.100.200"),
+        IPAddress.Parse("192.0.0.192"),
+    ];
 
     private static bool IsUnspecified(IPAddress address) =>
         address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any);

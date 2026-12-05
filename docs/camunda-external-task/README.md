@@ -192,7 +192,8 @@ other plugins can use a `worker` token (see [Tokens for the worker](../../README
 Whoever can call `/engine-rest` can fetch tasks with their variables and complete or fail them, and
 the plugin carries that out with its own engine token. So when
 `Fleans__ExternalTaskWorker__AccessToken` is set (the engine has authentication on), the host
-refuses to start without the basic-auth settings. Set `CamundaExternalTasks__AllowAnonymous=true`
+refuses to start without the basic-auth settings. The same holds for a host of your own that sets
+`AccessToken` or `AccessTokenProvider` in code. Set `CamundaExternalTasks__AllowAnonymous=true`
 only when something in front of the host (a gateway, a NetworkPolicy that admits just your
 workers) already decides who may call it. When the engine itself runs without authentication the
 endpoints may stay anonymous: they expose nothing the open engine API does not.

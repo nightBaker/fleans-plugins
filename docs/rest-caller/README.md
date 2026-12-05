@@ -92,7 +92,7 @@ The worker therefore applies these rules to every call (configuration section `R
 |---|---|---|
 | `RestCaller__AllowedHosts__0`, `__1`, … | *empty: any host* | Hosts a `url` may name: an exact name (`api.example.com`) or a suffix (`*.example.com`, which does not match `example.com` itself). **Set this in production** when you know which services processes call. |
 | `RestCaller__AllowLoopback` | `false` | Allow `127.0.0.0/8`, `::1` and `0.0.0.0`. |
-| `RestCaller__AllowLinkLocal` | `false` | Allow `169.254.0.0/16` and `fe80::/10`, where cloud metadata services live. |
+| `RestCaller__AllowLinkLocal` | `false` | Allow `169.254.0.0/16` and `fe80::/10`, where cloud metadata services live, and the metadata addresses outside those ranges (`fd00:ec2::254`, `fd00:ec2::23`, `fd20:ce::254`, `100.100.100.200`, `192.0.0.192`). |
 | `RestCaller__AllowPrivateNetworks` | `true` | Allow `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` and `fc00::/7`. On by default because calling services inside the cluster is the common case; turn it off, or use `AllowedHosts`, when process authors must not reach them. |
 
 The address rules apply to the address the connection is opened to, after DNS resolution, so a

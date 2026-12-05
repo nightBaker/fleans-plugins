@@ -70,6 +70,8 @@ public class RestCallerTargetRestrictionTests
 
     [TestMethod]
     [DataRow("http://169.254.169.254/latest/meta-data/", "link-local", DisplayName = "Cloud metadata address")]
+    [DataRow("http://[fd00:ec2::254]/latest/meta-data/", "metadata", DisplayName = "Metadata address in a private IPv6 range")]
+    [DataRow("http://100.100.100.200/latest/meta-data/", "metadata", DisplayName = "Metadata address in the shared address space")]
     [DataRow("http://[::ffff:127.0.0.1]/", "loopback", DisplayName = "IPv4-mapped loopback")]
     [DataRow("http://0.0.0.0/", "loopback", DisplayName = "Unspecified address")]
     [DataRow("file:///etc/hostname", "scheme", DisplayName = "Not http(s)")]

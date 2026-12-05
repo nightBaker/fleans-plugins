@@ -91,6 +91,21 @@ public class PluginOneLinerTests
     }
 
     [TestMethod]
+    public async Task Anonymous_api_with_an_engine_token_provider_set_in_code_fails_at_startup()
+    {
+        // Arrange — no token in configuration: the host sets a token provider in code.
+        var builder = Builder();
+        builder.AddCamundaExternalTaskPlugin();
+        builder.Services.Configure<Fleans.ExternalTasks.Sdk.ExternalTaskWorkerOptions>(
+            o => o.AccessTokenProvider = _ => ValueTask.FromResult<string?>("token"));
+        _app = builder.Build();
+
+        // Act & Assert
+        var ex = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _app.StartAsync());
+        Assert.Contains("CamundaExternalTasks:AllowAnonymous", ex.Message);
+    }
+
+    [TestMethod]
     [DataRow("CamundaExternalTasks:AllowAnonymous", "true", null, null, DisplayName = "Explicit opt-out")]
     [DataRow("CamundaExternalTasks:BasicAuth:Username", "demo", "CamundaExternalTasks:BasicAuth:Password", "s3cret",
         DisplayName = "Basic authentication")]
