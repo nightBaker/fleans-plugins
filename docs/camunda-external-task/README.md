@@ -187,9 +187,18 @@ other plugins can use a `worker` token (see [Tokens for the worker](../../README
 | `CamundaExternalTasks__Provider` | `Postgres` | `Postgres` or `Sqlite`. Use PostgreSQL with more than one replica. |
 | `CamundaExternalTasks__Incidents` | `false` | `true`: a `failure` with `retries = 0` becomes an incident, as in Camunda (see below). `false`: the activity fails with error code `500`. |
 | `CamundaExternalTasks__BasicAuth__Username`, `CamundaExternalTasks__BasicAuth__Password` | *unset* | Set both to require HTTP basic authentication, as Camunda's `ProcessEngineAuthenticationFilter` does. Setting only one fails startup. |
+| `CamundaExternalTasks__AllowAnonymous` | `false` | `true`: serve `/engine-rest` without basic authentication although `Fleans__ExternalTaskWorker__AccessToken` is set. |
 
-Without the basic-auth settings the endpoints are anonymous, so put the host behind your gateway. Workers
-then authenticate the Camunda way:
+Whoever can call `/engine-rest` can fetch tasks with their variables and complete or fail them, and
+the plugin carries that out with its own engine token. So when
+`Fleans__ExternalTaskWorker__AccessToken` is set (the engine has authentication on), the host
+refuses to start without the basic-auth settings. The same holds for a host of your own that sets
+`AccessToken` or `AccessTokenProvider` in code. Set `CamundaExternalTasks__AllowAnonymous=true`
+only when something in front of the host (a gateway, a NetworkPolicy that admits just your
+workers) already decides who may call it. When the engine itself runs without authentication the
+endpoints may stay anonymous: they expose nothing the open engine API does not.
+
+With basic authentication on, workers authenticate the Camunda way:
 
 ```java
 ExternalTaskClient.create().baseUrl(url).addInterceptor(new BasicAuthProvider("demo", "s3cret")).build();

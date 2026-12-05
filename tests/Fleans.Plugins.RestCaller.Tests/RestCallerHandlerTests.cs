@@ -10,7 +10,7 @@ public class RestCallerHandlerTests
 {
     private static RestCallerHandler MakeHandler(HttpMessageHandler messageHandler) =>
         new(new HttpClient(messageHandler) { Timeout = Timeout.InfiniteTimeSpan },
-            NullLogger<RestCallerHandler>.Instance);
+            NullLogger<RestCallerHandler>.Instance, Microsoft.Extensions.Options.Options.Create(new RestCallerOptions { AllowLoopback = true }));
 
     private static ExternalTaskContext Ctx(Guid? activityInstance = null) =>
         new(WorkflowInstanceId: Guid.NewGuid(),
@@ -530,7 +530,7 @@ public class RestCallerHandlerTests
                 Timeout = Timeout.InfiniteTimeSpan,
                 MaxResponseContentBufferSize = RestCallerServiceCollectionExtensions.DefaultMaxResponseContentBufferSize
             },
-            NullLogger<RestCallerHandler>.Instance);
+            NullLogger<RestCallerHandler>.Instance, Microsoft.Extensions.Options.Options.Create(new RestCallerOptions { AllowLoopback = true }));
 
     private sealed class FixedBodyHandler(byte[] payload, bool declareLength = true,
         System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) : HttpMessageHandler
@@ -656,7 +656,7 @@ public class RestCallerHandlerTests
                 Timeout = Timeout.InfiniteTimeSpan,
                 MaxResponseContentBufferSize = 16L * 1024 * 1024
             },
-            NullLogger<RestCallerHandler>.Instance);
+            NullLogger<RestCallerHandler>.Instance, Microsoft.Extensions.Options.Options.Create(new RestCallerOptions { AllowLoopback = true }));
 
         var result = await handler.ExecuteForTest(Inputs("http://example.com/"), new ExpandoObject(), Ctx());
 
