@@ -9,12 +9,14 @@
          0.13.0: built on Fleans.ExternalTasks.Sdk 0.13.0.
          0.14.0: built on Fleans.ExternalTasks.Sdk 0.14.0 (.NET 11).
          0.15.0: built on Fleans.ExternalTasks.Sdk 0.15.0; adds the JavaScript script-format worker.
+         1.0.0-beta: built on Fleans.ExternalTasks.Sdk 1.0.0-beta.
          Tracks the Fleans engine release the plugins are built against. -->
-    <VersionPrefix>0.15.0</VersionPrefix>
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionSuffix>beta</VersionSuffix>
     <!-- The Fleans.ExternalTasks.Sdk package the plugins compile against. 0.11.0 is the first with
          ExternalTaskHandler.Deferred and scheme wildcards (nightBaker/fleans#1013), and the first
          engine that runs custom tasks on gRPC workers only. -->
-    <FleansVersion>0.15.0</FleansVersion>
+    <FleansVersion>1.0.0-beta</FleansVersion>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
