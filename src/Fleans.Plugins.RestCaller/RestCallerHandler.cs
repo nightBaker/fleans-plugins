@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using Fleans.ExternalTasks.Sdk;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 
 namespace Fleans.Plugins.RestCaller;
@@ -46,11 +47,13 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
 
     private readonly HttpClient _http;
     private readonly ILogger<RestCallerHandler> _logger;
+    private readonly RestCallerAddressGuard _guard;
 
-    public RestCallerHandler(HttpClient http, ILogger<RestCallerHandler> logger)
+    public RestCallerHandler(HttpClient http, ILogger<RestCallerHandler> logger, IOptions<RestCallerOptions> options)
     {
         _http = http;
         _logger = logger;
+        _guard = new RestCallerAddressGuard(options.Value);
     }
 
     public override async Task<IDictionary<string, object?>> ExecuteAsync(
@@ -71,6 +74,17 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
         {
             throw new ExternalTaskFailedException("400", $"invalid url '{url}': {ex.Message}");
         }
+
+        // The worker's RestCaller options decide which targets a process may reach; the address
+        // of a host name is checked again when the connection is opened.
+        if (_guard.Rejection(uri) is { } rejection)
+        {
+            LogTargetBlocked(method, Loggable(uri), rejection);
+            throw new ExternalTaskFailedException("400", $"url is not allowed: {rejection}");
+        }
+        // Logs and failure messages carry the URL without its query string and user info, where
+        // tokens tend to travel.
+        var target = Loggable(uri);
 
         var timeoutSec = ReadInteger(resolvedInputs, "timeoutSec")
             ?? throw new ExternalTaskFailedException("400", "timeoutSec is required");
@@ -138,7 +152,7 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
         var bodyLength = body?.Length ?? 0;
-        LogSendingRequest(method, uri.ToString(), headers.Count, bodyLength, timeoutSec, context.ActivityInstanceId);
+        LogSendingRequest(method, target, headers.Count, bodyLength, timeoutSec, context.ActivityInstanceId);
         var stopwatch = Stopwatch.StartNew();
         try
         {
@@ -155,12 +169,12 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
             // HEAD / 204 / 205 / 304 carry no body, but may still declare a Content-Length.
             var rawBody = method == "HEAD" || statusCode is 204 or 205 or 304
                 ? string.Empty
-                : await ReadBodyAsync(response.Content, maxResponseBytes, isSuccess, statusCode, method, uri, linkedCts.Token);
+                : await ReadBodyAsync(response.Content, maxResponseBytes, isSuccess, statusCode, method, target, linkedCts.Token);
             // Logged after the body read so the elapsed time includes the transfer.
-            LogResponseReceived(method, uri.ToString(), statusCode,
+            LogResponseReceived(method, target, statusCode,
                 response.Content.Headers.ContentLength ?? -1, stopwatch.ElapsedMilliseconds);
 
-            return BuildResponse(response, rawBody, isSuccess, uri, method);
+            return BuildResponse(response, rawBody, isSuccess, target, method);
         }
         // The body is read outside SendAsync, where a cancelled socket read surfaces as
         // IOException / HttpRequestException rather than OperationCanceledException — so classify
@@ -173,15 +187,24 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
         }
         catch (Exception ex) when (IsTransportOrCancel(ex) && timeoutCts.IsCancellationRequested)
         {
-            LogTimeout(method, uri.ToString(), timeoutSec, stopwatch.ElapsedMilliseconds);
-            throw new ExternalTaskFailedException("504", $"timeout after {timeoutSec}s calling {uri}");
+            LogTimeout(method, target, timeoutSec, stopwatch.ElapsedMilliseconds);
+            throw new ExternalTaskFailedException("504", $"timeout after {timeoutSec}s calling {target}");
+        }
+        catch (Exception ex) when (ex is RestCallerBlockedException || ex.InnerException is RestCallerBlockedException)
+        {
+            // The host name resolved to an address the worker's options do not allow.
+            var reason = (ex as RestCallerBlockedException ?? (RestCallerBlockedException)ex.InnerException!).Message;
+            LogTargetBlocked(method, target, reason);
+            throw new ExternalTaskFailedException("400", $"url is not allowed: {reason}");
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            LogNetworkError(ex, method, uri.ToString(), stopwatch.ElapsedMilliseconds);
-            throw new ExternalTaskFailedException("502", $"network error calling {uri}: {ex.Message}");
+            LogNetworkError(ex, method, target, stopwatch.ElapsedMilliseconds);
+            throw new ExternalTaskFailedException("502", $"network error calling {target}: {ex.Message}");
         }
     }
+
+    private static string Loggable(Uri uri) => $"{uri.Scheme}://{uri.Authority}{uri.AbsolutePath}";
 
     private static bool IsTransportOrCancel(Exception ex) =>
         ex is OperationCanceledException or HttpRequestException or IOException;
@@ -193,7 +216,7 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
     /// gets a placeholder body for the failure message.
     /// </summary>
     private async Task<string> ReadBodyAsync(
-        HttpContent content, long maxBytes, bool isSuccess, int statusCode, string method, Uri uri, CancellationToken ct)
+        HttpContent content, long maxBytes, bool isSuccess, int statusCode, string method, string target, CancellationToken ct)
     {
         try
         {
@@ -203,8 +226,8 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
         }
         catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {
-            LogResponseTooLarge(method, uri.ToString(), statusCode, content.Headers.ContentLength ?? maxBytes + 1, maxBytes);
-            var message = $"response body from {uri} exceeds limit of {maxBytes} bytes";
+            LogResponseTooLarge(method, target, statusCode, content.Headers.ContentLength ?? maxBytes + 1, maxBytes);
+            var message = $"response body from {target} exceeds limit of {maxBytes} bytes";
             if (isSuccess)
                 throw new ExternalTaskFailedException("502", message);
             return $"({message})";
@@ -213,7 +236,7 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
     }
 
     private IDictionary<string, object?> BuildResponse(
-        HttpResponseMessage response, string rawBody, bool isSuccess, Uri uri, string method)
+        HttpResponseMessage response, string rawBody, bool isSuccess, string target, string method)
     {
         var statusCode = (int)response.StatusCode;
         var contentTypeStr = response.Content.Headers.ContentType?.ToString();
@@ -236,12 +259,12 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
 
         if (!isSuccess)
         {
-            LogNonSuccessStatus(method, uri.ToString(), statusCode);
+            LogNonSuccessStatus(method, target, statusCode);
             var truncated = rawBody.Length <= FailureBodyTruncate
                 ? rawBody
                 : rawBody[..FailureBodyTruncate] + "…";
             throw new ExternalTaskFailedException(statusCode.ToString(),
-                $"HTTP {statusCode} from {uri}: {truncated}");
+                $"HTTP {statusCode} from {target}: {truncated}");
         }
 
         return new Dictionary<string, object?> { ["__response"] = responseExpando };
@@ -421,4 +444,8 @@ public sealed partial class RestCallerHandler : ExternalTaskHandler
     [LoggerMessage(EventId = 9347, Level = LogLevel.Warning,
         Message = "REST plugin response {StatusCode} from {Method} {Url}: body of at least {BodyBytes}B exceeds limit {MaxBytes}B — body not read (success status fails with 502, otherwise the status code is kept)")]
     private partial void LogResponseTooLarge(string method, string url, int statusCode, long bodyBytes, long maxBytes);
+
+    [LoggerMessage(EventId = 9348, Level = LogLevel.Warning,
+        Message = "REST plugin refused {Method} {Url}: {Reason}")]
+    private partial void LogTargetBlocked(string method, string url, string reason);
 }

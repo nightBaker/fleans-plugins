@@ -49,6 +49,8 @@ The Helm chart runs this image with `plugins.enabled=true`.
 | `Fleans__ExternalTaskWorker__AccessToken` | — | Bearer token, for an API with authentication on. Also used for the Camunda plugin's REST calls. Which roles and task types it needs: [Tokens for the worker](#tokens-for-the-worker). |
 | `Fleans__ExternalTaskWorker__UseGrpcWeb` | `true` | gRPC-Web over HTTP/1.1, which works against any API endpoint. `false` for HTTP/2 endpoints; the Camunda plugin's REST calls then use HTTP/2 too. |
 | `Fleans__ExternalTaskWorker__MaxConcurrentTasks` | `32` | Tasks run at the same time in this process. |
+| `RestCaller__AllowedHosts__0`, … / `RestCaller__AllowLoopback` / `RestCaller__AllowLinkLocal` / `RestCaller__AllowPrivateNetworks` | any host; loopback and link-local refused; private networks allowed | Which targets the REST Caller may reach: [docs/rest-caller](docs/rest-caller/README.md#which-targets-a-process-may-call). |
+| `CamundaExternalTasks__BasicAuth__Username` / `__Password`, `CamundaExternalTasks__AllowAnonymous` | — | With `AccessToken` set, the Camunda plugin refuses to start without basic authentication on `/engine-rest` (or the explicit opt-out): [docs/camunda-external-task](docs/camunda-external-task/README.md). |
 | `Plugins__Enabled` | *all* | Comma-separated plugins to run: `rest-caller`, `camunda-external-task`, `javascript`. Unset runs every plugin; an unknown name fails startup. Use it to run one image as separate deployments — for example JavaScript on its own, hardened (see [docs/javascript](docs/javascript/README.md#run-the-worker)). |
 
 ### Tokens for the worker
