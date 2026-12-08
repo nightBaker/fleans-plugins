@@ -22,7 +22,7 @@ public static class CamundaExternalTaskPluginExtensions
     /// <item><c>CamundaExternalTasks:AllowAnonymous</c> — <c>true</c> serves the API without basic
     /// authentication even though the engine has authentication on (see below).</item>
     /// </list>
-    /// With <c>Fleans:ExternalTaskWorker:AccessToken</c> set (or a token or token provider set in
+    /// With <c>Fleans:ExternalTaskWorker:AccessToken</c> or <c>:ClientCredentials</c> set (or a token or token provider set in
     /// code on <see cref="ExternalTaskWorkerOptions"/>), the plugin reports to the engine with
     /// that token's rights, so an anonymous <c>/engine-rest</c> would hand them to anyone who reaches
     /// the port: startup fails unless basic authentication or <c>AllowAnonymous</c> is configured.
@@ -51,7 +51,8 @@ public static class CamundaExternalTaskPluginExtensions
         var allowAnonymous = string.Equals(
             configuration["CamundaExternalTasks:AllowAnonymous"], "true", StringComparison.OrdinalIgnoreCase);
         var anonymous = string.IsNullOrEmpty(username) && !allowAnonymous;
-        if (anonymous && !string.IsNullOrEmpty(configuration["Fleans:ExternalTaskWorker:AccessToken"]))
+        if (anonymous && (!string.IsNullOrEmpty(configuration["Fleans:ExternalTaskWorker:AccessToken"])
+            || configuration.GetSection("Fleans:ExternalTaskWorker:ClientCredentials").Exists()))
             throw new InvalidOperationException(AnonymousWithEngineToken);
 
         builder.Services.AddCamundaExternalTasks(configureDb,
@@ -62,7 +63,7 @@ public static class CamundaExternalTaskPluginExtensions
 
     private const string AnonymousWithEngineToken =
         "The Camunda external-task API would be anonymous while the plugin reports to the engine with " +
-        "Fleans:ExternalTaskWorker:AccessToken: anyone who reaches /engine-rest could read task variables " +
+        "Fleans:ExternalTaskWorker:AccessToken or :ClientCredentials: anyone who reaches /engine-rest could read task variables " +
         "and complete tasks with that token's rights. Set CamundaExternalTasks:BasicAuth:Username and " +
         ":Password, or CamundaExternalTasks:AllowAnonymous=true when another layer authenticates callers.";
 

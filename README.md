@@ -46,11 +46,12 @@ The Helm chart runs this image with `plugins.enabled=true`.
 | Setting | Default | Meaning |
 |---|---|---|
 | `Fleans__ExternalTaskWorker__EngineUrl` | *required* | The Fleans API base URL. |
-| `Fleans__ExternalTaskWorker__AccessToken` | — | Bearer token, for an API with authentication on. Also used for the Camunda plugin's REST calls. Which roles and task types it needs: [Tokens for the worker](#tokens-for-the-worker). |
+| `Fleans__ExternalTaskWorker__ClientCredentials__TokenEndpoint` / `__ClientId` / `__ClientSecret` (`__Scope` optional) | — | For an API with authentication on: the host gets its bearer token from your identity provider with a client-credentials grant and renews it before it expires. All three are required once one is set. Also used for the Camunda plugin's REST calls. Keycloak setup and the roles it needs: [Tokens for the worker](#tokens-for-the-worker). |
+| `Fleans__ExternalTaskWorker__AccessToken` | — | A fixed bearer token instead of `ClientCredentials` (not both: startup fails). It is not renewed, so the host stops working when it expires. |
 | `Fleans__ExternalTaskWorker__UseGrpcWeb` | `true` | gRPC-Web over HTTP/1.1, which works against any API endpoint. `false` for HTTP/2 endpoints; the Camunda plugin's REST calls then use HTTP/2 too. |
 | `Fleans__ExternalTaskWorker__MaxConcurrentTasks` | `32` | Tasks run at the same time in this process. |
 | `RestCaller__AllowedHosts__0`, … / `RestCaller__AllowLoopback` / `RestCaller__AllowLinkLocal` / `RestCaller__AllowPrivateNetworks` | any host; loopback and link-local refused; private networks allowed | Which targets the REST Caller may reach: [docs/rest-caller](docs/rest-caller/README.md#which-targets-a-process-may-call). |
-| `CamundaExternalTasks__BasicAuth__Username` / `__Password`, `CamundaExternalTasks__AllowAnonymous` | — | With `AccessToken` set, the Camunda plugin refuses to start without basic authentication on `/engine-rest` (or the explicit opt-out): [docs/camunda-external-task](docs/camunda-external-task/README.md). |
+| `CamundaExternalTasks__BasicAuth__Username` / `__Password`, `CamundaExternalTasks__AllowAnonymous` | — | With `ClientCredentials` or `AccessToken` set, the Camunda plugin refuses to start without basic authentication on `/engine-rest` (or the explicit opt-out): [docs/camunda-external-task](docs/camunda-external-task/README.md). |
 | `Plugins__Enabled` | *all* | Comma-separated plugins to run: `rest-caller`, `camunda-external-task`, `javascript`. Unset runs every plugin; an unknown name fails startup. Use it to run one image as separate deployments — for example JavaScript on its own, hardened (see [docs/javascript](docs/javascript/README.md#run-the-worker)). |
 
 ### Tokens for the worker
@@ -72,6 +73,21 @@ For example, a host with `Plugins__Enabled=rest-caller,javascript` needs
 retrying. To keep `operator` away from the other plugins, run the Camunda plugin as its own
 deployment with `Plugins__Enabled=camunda-external-task` and its own client. All replicas of one
 deployment must use the same client, since a task can only be reported by the client it was sent to.
+
+Let the host fetch that token itself rather than pasting one into `AccessToken`, which is not
+renewed and stops working when it expires. In Keycloak, make the host a confidential client with
+*Service accounts roles* on, give its service account the role and the `fleans_task_types` claim
+above (plus the `fleans-api` audience and the roles mapper from the Fleans
+[authorization page](https://nightbaker.github.io/fleans/reference/authorization/)), and set:
+
+```bash
+Fleans__ExternalTaskWorker__ClientCredentials__TokenEndpoint=https://keycloak.example.com/realms/fleans/protocol/openid-connect/token
+Fleans__ExternalTaskWorker__ClientCredentials__ClientId=plugins-host
+Fleans__ExternalTaskWorker__ClientCredentials__ClientSecret=<client secret>
+```
+
+The host renews the token 30 s before it expires. Plugins 1.0.1-beta and earlier take only a
+fixed `Fleans__ExternalTaskWorker__AccessToken`.
 
 Delivery is at-least-once: a task can run again after a dropped connection or a timeout, which is
 why a plugin keys side effects by the activity instance id. A task whose type has no connected
