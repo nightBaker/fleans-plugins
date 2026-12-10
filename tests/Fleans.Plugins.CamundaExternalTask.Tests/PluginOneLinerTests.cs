@@ -91,6 +91,20 @@ public class PluginOneLinerTests
     }
 
     [TestMethod]
+    public void Anonymous_api_with_engine_client_credentials_fails_at_startup()
+    {
+        // Arrange — the host gets its engine token with a client-credentials grant; the Camunda API has no auth.
+        var builder = Builder(
+            ("Fleans:ExternalTaskWorker:ClientCredentials:TokenEndpoint", "https://idp.example/token"),
+            ("Fleans:ExternalTaskWorker:ClientCredentials:ClientId", "plugins-host"),
+            ("Fleans:ExternalTaskWorker:ClientCredentials:ClientSecret", "s3cret"));
+
+        // Act & Assert
+        var ex = Assert.ThrowsExactly<InvalidOperationException>(() => builder.AddCamundaExternalTaskPlugin());
+        Assert.Contains("CamundaExternalTasks:AllowAnonymous", ex.Message);
+    }
+
+    [TestMethod]
     public async Task Anonymous_api_with_an_engine_token_provider_set_in_code_fails_at_startup()
     {
         // Arrange — no token in configuration: the host sets a token provider in code.

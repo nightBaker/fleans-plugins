@@ -32,7 +32,7 @@ Fleans engine ──gRPC task (camunda:<topic>)──▶ fleans-plugins worker �
 | `tests/Fleans.Plugins.CamundaExternalTask.Tests` | REST wire-format tests (SQLite, plus PostgreSQL with `FLEANS_PG_TESTS=1`) and handler tests against a fake engine. |
 | `docs/camunda-external-task/manual-test-plan/` | End-to-end check with a real Camunda client against a real engine. |
 
-**Compatibility:** plugin 1.0.1-beta requires **Fleans 1.0.1-beta or later** (built on `Fleans.ExternalTasks.Sdk` 1.0.1-beta, with no Orleans dependency). 0.11.0 moved the plugins to gRPC workers: it needs the engine's deferred tasks, `scheme:*` wildcards and active-activity read. 0.10.0 moved input/output mapping into the engine. 0.8.0 added the process instance business id, returned as `businessKey`. Run it against an engine built from the same Fleans version or newer.
+**Compatibility:** plugin 1.0.2-beta requires **Fleans 1.0.2-beta or later** (built on `Fleans.ExternalTasks.Sdk` 1.0.2-beta, with no Orleans dependency). 0.11.0 moved the plugins to gRPC workers: it needs the engine's deferred tasks, `scheme:*` wildcards and active-activity read. 0.10.0 moved input/output mapping into the engine. 0.8.0 added the process instance business id, returned as `businessKey`. Run it against an engine built from the same Fleans version or newer.
 `FleansVersion` in `Directory.Build.props` pins the `Fleans.ExternalTasks.Sdk` package the plugin compiles against.
 
 ## 1. Adapt the BPMN
@@ -176,8 +176,9 @@ output mappings, everything a worker sends on `complete` now reaches the workflo
 The repo's worker image `ghcr.io/nightbaker/fleans-plugins` includes this plugin and serves
 the API on port 8080; [Run the worker](../../README.md#run-the-worker) has the compose
 override and the engine settings. The plugin reports to the engine over REST at
-`Fleans__ExternalTaskWorker__EngineUrl`, with `Fleans__ExternalTaskWorker__AccessToken` as bearer
-token when the API has authentication on. That token needs the `operator` role, because the REST
+`Fleans__ExternalTaskWorker__EngineUrl`, with the host's bearer token (from
+`Fleans__ExternalTaskWorker__ClientCredentials__*` or a fixed `Fleans__ExternalTaskWorker__AccessToken`)
+when the API has authentication on. That token needs the `operator` role, because the REST
 calls read variables and complete or fail activities; run this plugin as its own deployment so the
 other plugins can use a `worker` token (see [Tokens for the worker](../../README.md#tokens-for-the-worker)). The plugin's own settings:
 
@@ -187,11 +188,11 @@ other plugins can use a `worker` token (see [Tokens for the worker](../../README
 | `CamundaExternalTasks__Provider` | `Postgres` | `Postgres` or `Sqlite`. Use PostgreSQL with more than one replica. |
 | `CamundaExternalTasks__Incidents` | `false` | `true`: a `failure` with `retries = 0` becomes an incident, as in Camunda (see below). `false`: the activity fails with error code `500`. |
 | `CamundaExternalTasks__BasicAuth__Username`, `CamundaExternalTasks__BasicAuth__Password` | *unset* | Set both to require HTTP basic authentication, as Camunda's `ProcessEngineAuthenticationFilter` does. Setting only one fails startup. |
-| `CamundaExternalTasks__AllowAnonymous` | `false` | `true`: serve `/engine-rest` without basic authentication although `Fleans__ExternalTaskWorker__AccessToken` is set. |
+| `CamundaExternalTasks__AllowAnonymous` | `false` | `true`: serve `/engine-rest` without basic authentication although the host has an engine token (`ClientCredentials` or `AccessToken`). |
 
 Whoever can call `/engine-rest` can fetch tasks with their variables and complete or fail them, and
 the plugin carries that out with its own engine token. So when
-`Fleans__ExternalTaskWorker__AccessToken` is set (the engine has authentication on), the host
+`Fleans__ExternalTaskWorker__ClientCredentials__*` or `Fleans__ExternalTaskWorker__AccessToken` is set (the engine has authentication on), the host
 refuses to start without the basic-auth settings. The same holds for a host of your own that sets
 `AccessToken` or `AccessTokenProvider` in code. Set `CamundaExternalTasks__AllowAnonymous=true`
 only when something in front of the host (a gateway, a NetworkPolicy that admits just your
