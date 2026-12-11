@@ -38,4 +38,6 @@ project + its one-line extension + one line in the host + a row in the README pl
   against; bump it after each Fleans release. All plugins share one version (`VersionPrefix`).
 - Plugin code follows Fleans' conventions: `[LoggerMessage]` logging, MSTest with AAA.
 - Delivery is at-least-once: handlers are idempotent, keyed by `ExternalTaskContext.ActivityInstanceId`.
+- Workflow actions are pinned by commit SHA with a `# vX.Y.Z` comment (Dependabot bumps them); each
+  workflow sets a least-privilege `permissions` block (nightBaker/fleans#1189).
 - Docs are part of "done": update the plugin's guide and the root README in the same PR.
