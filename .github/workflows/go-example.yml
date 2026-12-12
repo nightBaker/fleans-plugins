@@ -1,0 +1,64 @@
+name: go-example
+
+# The Go external-task worker example (examples/go-worker). Kept apart from the .NET build: its own
+# module, toolchain and job, run only when the example, the pinned Fleans version or this file change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - examples/go-worker/**
+      - Directory.Build.props
+      - .github/workflows/go-example.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - examples/go-worker/**
+      - Directory.Build.props
+      - .github/workflows/go-example.yml
+
+permissions:
+  contents: read
+
+env:
+  PROTOC_VERSION: "33.2"
+  PROTOC_GEN_GO_VERSION: v1.36.12
+  PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
+
+jobs:
+  go-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/go-worker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: examples/go-worker/go.mod
+          cache-dependency-path: examples/go-worker/go.sum
+      # The vendored protocol must match the Fleans release the plugins are pinned to
+      # (FleansVersion in Directory.Build.props). After a bump that changes the protocol, copy the
+      # new file into proto/ and run ./generate.sh.
+      - name: Protocol matches Fleans v$FleansVersion
+        run: |
+          version=$(sed -n 's:.*<FleansVersion>\(.*\)</FleansVersion>.*:\1:p' ../../Directory.Build.props)
+          curl -fsSL -o /tmp/upstream.proto \
+            "https://raw.githubusercontent.com/nightBaker/fleans/v${version}/src/Fleans/Fleans.ExternalTasks.Sdk/Protos/external_task_worker.proto"
+          if ! diff -u /tmp/upstream.proto proto/external_task_worker.proto; then
+            echo "::error::examples/go-worker/proto/external_task_worker.proto differs from Fleans v${version}: copy it and run ./generate.sh"
+            exit 1
+          fi
+      - name: Generated code is up to date
+        run: |
+          curl -fsSL -o /tmp/protoc.zip \
+            "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip"
+          unzip -q /tmp/protoc.zip -d /tmp/protoc
+          go install "google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}"
+          go install "google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}"
+          PATH="/tmp/protoc/bin:$(go env GOPATH)/bin:$PATH" ./generate.sh
+          git diff --exit-code -- internal/ || { echo "::error::Run ./generate.sh and commit the result"; exit 1; }
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build -o /dev/null .

@@ -11,6 +11,13 @@ with no Orleans dependency. The engine itself bundles no plugins.
 | Camunda 7 External Task | `<serviceTask type="camunda:<topic>">` | `Fleans.Plugins.CamundaExternalTask` | `builder.AddCamundaExternalTaskPlugin();` | [docs/camunda-external-task](docs/camunda-external-task/README.md) |
 | JavaScript script tasks | `<scriptTask scriptFormat="javascript">` | `Fleans.Plugins.JavaScript` | `builder.Services.AddJavaScriptPlugin();` | [docs/javascript](docs/javascript/README.md) |
 
+## Workers in other languages
+
+A worker doesn't have to be .NET: any language with a gRPC client can implement custom tasks from
+the protocol file. [`examples/go-worker`](examples/go-worker/README.md) is a runnable Go worker
+(its own Go module and CI job, outside the .NET build and the image): it subscribes, runs tasks
+concurrently, reports BPMN errors and re-subscribes after a dropped connection.
+
 ## Run the worker
 
 Released images are published as `ghcr.io/nightbaker/fleans-plugins:<version>`; the worker serves
