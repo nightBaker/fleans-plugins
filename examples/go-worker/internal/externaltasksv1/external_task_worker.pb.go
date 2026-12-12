@@ -580,6 +580,11 @@ type TaskAssignment struct {
 	// JSON object: the visible variables this worker's TaskTypeRegistration asked for (all_variables,
 	// variable_names); empty when it asked for none.
 	VariablesJson string `protobuf:"bytes,10,opt,name=variables_json,json=variablesJson,proto3" json:"variables_json,omitempty"`
+	// The version of the process definition (process_definition_id's version part).
+	ProcessVersion *int32 `protobuf:"varint,11,opt,name=process_version,json=processVersion,proto3,oneof" json:"process_version,omitempty"`
+	// W3C trace context of the engine's fleans.task.dispatch span: the worker's fleans.task.execute
+	// span is its child. Absent when the engine does not trace.
+	Traceparent   *string `protobuf:"bytes,12,opt,name=traceparent,proto3,oneof" json:"traceparent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -680,6 +685,20 @@ func (x *TaskAssignment) GetInputsJson() string {
 func (x *TaskAssignment) GetVariablesJson() string {
 	if x != nil {
 		return x.VariablesJson
+	}
+	return ""
+}
+
+func (x *TaskAssignment) GetProcessVersion() int32 {
+	if x != nil && x.ProcessVersion != nil {
+		return *x.ProcessVersion
+	}
+	return 0
+}
+
+func (x *TaskAssignment) GetTraceparent() string {
+	if x != nil && x.Traceparent != nil {
+		return *x.Traceparent
 	}
 	return ""
 }
@@ -1082,7 +1101,7 @@ const file_external_task_worker_proto_rawDesc = "" +
 	"\x04task\x18\x01 \x01(\v2'.fleans.externaltasks.v1.TaskAssignmentH\x00R\x04task\x12C\n" +
 	"\x06cancel\x18\x02 \x01(\v2).fleans.externaltasks.v1.TaskCancellationH\x00R\x06cancel\x12B\n" +
 	"\theartbeat\x18\x03 \x01(\v2\".fleans.externaltasks.v1.HeartbeatH\x00R\theartbeatB\t\n" +
-	"\acommand\"\xc3\x03\n" +
+	"\acommand\"\xbc\x04\n" +
 	"\x0eTaskAssignment\x12\x1d\n" +
 	"\n" +
 	"task_token\x18\x01 \x01(\tR\ttaskToken\x12\x1b\n" +
@@ -1099,9 +1118,13 @@ const file_external_task_worker_proto_rawDesc = "" +
 	"\vinputs_json\x18\t \x01(\tR\n" +
 	"inputsJson\x12%\n" +
 	"\x0evariables_json\x18\n" +
-	" \x01(\tR\rvariablesJsonB\x18\n" +
+	" \x01(\tR\rvariablesJson\x12,\n" +
+	"\x0fprocess_version\x18\v \x01(\x05H\x02R\x0eprocessVersion\x88\x01\x01\x12%\n" +
+	"\vtraceparent\x18\f \x01(\tH\x03R\vtraceparent\x88\x01\x01B\x18\n" +
 	"\x16_process_definition_idB\x0e\n" +
-	"\f_business_id\"1\n" +
+	"\f_business_idB\x12\n" +
+	"\x10_process_versionB\x0e\n" +
+	"\f_traceparent\"1\n" +
 	"\x10TaskCancellation\x12\x1d\n" +
 	"\n" +
 	"task_token\x18\x01 \x01(\tR\ttaskToken\"\v\n" +

@@ -28,7 +28,7 @@ Go 1.26 or later.
 
 Native gRPC over cleartext needs an HTTP/2 endpoint (h2c). Port 8080 of the API image serves
 HTTP/1.1 (REST, gRPC-Web), so the image also serves h2c on port **8082**
-(`Fleans__Grpc__H2cPort`, from the Fleans release after 1.0.2-beta). The
+(`Fleans__Grpc__H2cPort`, since Fleans 1.0.3-beta). The
 [engine compose bundle](https://nightbaker.github.io/fleans/guides/self-host-docker-compose/)
 publishes it as `localhost:8082`, and the Helm chart as the `grpc` port of the `fleans-core`
 Service. Nothing to configure: use `http://localhost:8082` below.

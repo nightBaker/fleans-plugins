@@ -70,9 +70,8 @@ plugin and the plugin's outgoing calls (the REST Caller's HTTP request, for exam
 trace. The span carries `fleans.process_id`, `fleans.process_version`, `fleans.task_type`,
 `fleans.activity_id` and `fleans.process_instance_id`
 ([Fleans #1072](https://github.com/nightBaker/fleans/issues/1072)). The worker's own gRPC traffic to
-the engine and `/health` are not traced. The task spans need plugins built on a
-`Fleans.ExternalTasks.Sdk` that emits them (the release after 1.0.2-beta); until then the host
-exports only HTTP spans and metrics.
+the engine and `/health` are not traced. The task spans and the export need plugins
+1.0.3-beta or later.
 
 ### Tokens for the worker
 
