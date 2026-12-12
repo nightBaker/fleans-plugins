@@ -11,6 +11,7 @@ using Fleans.Plugins.RestCaller;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddFleansExternalTaskWorker();
+builder.AddPluginsTelemetry(); // OTLP traces + metrics when OTEL_EXPORTER_OTLP_ENDPOINT is set
 
 // Plugins — one line each; each reads its own configuration (see its README). Plugins:Enabled
 // (e.g. "javascript") runs only the listed ones, so one image can serve an isolated deployment.
