@@ -24,13 +24,24 @@ and the delivery contract is in Fleans'
 
 Go 1.26 or later.
 
-### 1. Give the API an HTTP/2 endpoint
+### 1. Reach the API's HTTP/2 port
 
-Native gRPC over cleartext needs an HTTP/2 endpoint (h2c), and the released Fleans images serve
-HTTP/1.1 on port 8080. With the
-[engine compose bundle](https://nightbaker.github.io/fleans/guides/self-host-docker-compose/), add a
-second, HTTP/2-only Kestrel endpoint in a `docker-compose.override.yaml` next to the bundle's
-`docker-compose.yaml`. Endpoints from configuration replace `HTTP_PORTS`, so the REST endpoint is
+Native gRPC over cleartext needs an HTTP/2 endpoint (h2c). Port 8080 of the API image serves
+HTTP/1.1 (REST, gRPC-Web), so the image also serves h2c on port **8082**
+(`Fleans__Grpc__H2cPort`, from the Fleans release after 1.0.2-beta). The
+[engine compose bundle](https://nightbaker.github.io/fleans/guides/self-host-docker-compose/)
+publishes it as `localhost:8082`, and the Helm chart as the `grpc` port of the `fleans-core`
+Service. Nothing to configure: use `http://localhost:8082` below.
+
+With TLS on the API (or a TLS-terminating proxy that speaks HTTP/2 to it), use an `https://` URL
+instead. gRPC-Web, which the .NET SDK uses by default, is not implemented in this example.
+
+<details>
+<summary>Fleans 1.0.2-beta and earlier: add the h2c endpoint yourself</summary>
+
+Those images have no port 8082. Add a second, HTTP/2-only Kestrel endpoint in a
+`docker-compose.override.yaml` next to the bundle's `docker-compose.yaml` and run
+`docker compose up -d`. Endpoints from configuration replace `HTTP_PORTS`, so the REST endpoint is
 named again, on the bundle's `FLEANS_CORE_PORT`:
 
 ```yaml
@@ -44,9 +55,10 @@ services:
       - "127.0.0.1:8082:8082"
 ```
 
-and run `docker compose up -d`. With TLS on the API (or a TLS-terminating proxy that speaks HTTP/2
-to it), skip this and use an `https://` URL below. gRPC-Web, which the .NET SDK uses by default, is
-not implemented in this example.
+Delete the override when you upgrade: its `8082` mapping collides with the bundle's own, and
+`docker compose up` fails with "port is already allocated".
+
+</details>
 
 ### 2. Start the worker
 
@@ -57,7 +69,7 @@ FLEANS_ENGINE_URL=http://localhost:8082 go run .
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FLEANS_ENGINE_URL` | *required* | `http://host:port` for an h2c endpoint, `https://host:port` for TLS. |
+| `FLEANS_ENGINE_URL` | *required* | `http://host:8082` for the API's h2c port, `https://host:port` for TLS. |
 | `FLEANS_ACCESS_TOKEN` | — | Bearer token for an API with authentication on. It needs the `worker` role and a `fleans_task_types` grant for `go-greet` ([External-task workers](https://nightbaker.github.io/fleans/reference/authorization/#external-task-workers)). It is not renewed; a real worker gets one with a client-credentials grant and renews it. Over `http://` it is sent in clear text, so use it there only locally. |
 | `FLEANS_WORKER_NAME` | `go-worker-<host>-<pid>` | Shown in the custom-task catalog; unique per process. |
 | `FLEANS_MAX_CONCURRENT_TASKS` | `32` | Tasks run at the same time; further assignments wait in the process. |

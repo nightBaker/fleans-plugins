@@ -3,7 +3,7 @@
 //
 // Configuration (environment variables):
 //
-//	FLEANS_ENGINE_URL            required; http://host:port (h2c, an HTTP/2-only endpoint) or https://host:port
+//	FLEANS_ENGINE_URL            required; http://host:8082 (the API's h2c port) or https://host:port
 //	FLEANS_ACCESS_TOKEN          bearer token, for an API with authentication on
 //	FLEANS_WORKER_NAME           default "go-worker-<host>-<pid>"
 //	FLEANS_MAX_CONCURRENT_TASKS  default 32
@@ -58,7 +58,7 @@ func run(logger *slog.Logger) error {
 	if engine.Scheme == "https" {
 		options = append(options, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})))
 	} else {
-		// Cleartext native gRPC needs an HTTP/2-only endpoint (h2c); see the README.
+		// Cleartext native gRPC needs the API's HTTP/2-only (h2c) port, 8082; see the README.
 		options = append(options, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 	if token := os.Getenv("FLEANS_ACCESS_TOKEN"); token != "" {
