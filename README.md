@@ -52,7 +52,20 @@ The Helm chart runs this image with `plugins.enabled=true`.
 | `Fleans__ExternalTaskWorker__MaxConcurrentTasks` | `32` | Tasks run at the same time in this process. |
 | `RestCaller__AllowedHosts__0`, … / `RestCaller__AllowLoopback` / `RestCaller__AllowLinkLocal` / `RestCaller__AllowPrivateNetworks` | any host; loopback and link-local refused; private networks allowed | Which targets the REST Caller may reach: [docs/rest-caller](docs/rest-caller/README.md#which-targets-a-process-may-call). |
 | `CamundaExternalTasks__BasicAuth__Username` / `__Password`, `CamundaExternalTasks__AllowAnonymous` | — | With `ClientCredentials` or `AccessToken` set, the Camunda plugin refuses to start without basic authentication on `/engine-rest` (or the explicit opt-out): [docs/camunda-external-task](docs/camunda-external-task/README.md). |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` (and the other standard `OTEL_*` variables) | — | Turns on OpenTelemetry export over OTLP: traces and ASP.NET Core / HttpClient / runtime metrics. `OTEL_SERVICE_NAME` defaults to `fleans-plugins`. See [Traces](#traces). |
 | `Plugins__Enabled` | *all* | Comma-separated plugins to run: `rest-caller`, `camunda-external-task`, `javascript`. Unset runs every plugin; an unknown name fails startup. Use it to run one image as separate deployments — for example JavaScript on its own, hardened (see [docs/javascript](docs/javascript/README.md#run-the-worker)). |
+
+### Traces
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set, every task a plugin runs is a `fleans.task.execute` span
+(source `Fleans.ExternalTasks`), a child of the engine's `fleans.task.dispatch` span, so engine,
+plugin and the plugin's outgoing calls (the REST Caller's HTTP request, for example) form one
+trace. The span carries `fleans.process_id`, `fleans.process_version`, `fleans.task_type`,
+`fleans.activity_id` and `fleans.process_instance_id`
+([Fleans #1072](https://github.com/nightBaker/fleans/issues/1072)). The worker's own gRPC traffic to
+the engine and `/health` are not traced. The task spans need plugins built on a
+`Fleans.ExternalTasks.Sdk` that emits them (the release after 1.0.2-beta); until then the host
+exports only HTTP spans and metrics.
 
 ### Tokens for the worker
 
