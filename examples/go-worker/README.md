@@ -30,13 +30,14 @@ Native gRPC over cleartext needs an HTTP/2 endpoint (h2c), and the released Flea
 HTTP/1.1 on port 8080. With the
 [engine compose bundle](https://nightbaker.github.io/fleans/guides/self-host-docker-compose/), add a
 second, HTTP/2-only Kestrel endpoint in a `docker-compose.override.yaml` next to the bundle's
-`docker-compose.yaml`:
+`docker-compose.yaml`. Endpoints from configuration replace `HTTP_PORTS`, so the REST endpoint is
+named again, on the bundle's `FLEANS_CORE_PORT`:
 
 ```yaml
 services:
   fleans-core:
     environment:
-      Kestrel__Endpoints__http__Url: "http://+:8080"
+      Kestrel__Endpoints__http__Url: "http://+:${FLEANS_CORE_PORT:-8080}"
       Kestrel__Endpoints__grpc__Url: "http://+:8082"
       Kestrel__Endpoints__grpc__Protocols: "Http2"
     ports:
@@ -86,8 +87,10 @@ The instance ends at *Greeted* with `greeting = "Hello, Ada!"`
 `worker.Worker.Run` follows the protocol's contract:
 
 - **One `Subscribe` stream per process** for every registered task type. When it ends, the worker
-  subscribes again after 5 s. The engine sends a heartbeat every few seconds, so a stream silent for
-  30 s is treated as dead and re-opened.
+  subscribes again after 5 s. The engine sends a heartbeat every
+  `Fleans:ExternalTasks:HeartbeatInterval` (15 s by default), so a stream silent for `IdleTimeout`
+  (60 s) is treated as dead and re-opened. If you raise the engine's interval, raise `IdleTimeout`
+  well above it, or the worker drops the stream, and its running tasks, between heartbeats.
 - **Each assignment runs on its own goroutine**, at most `MaxConcurrentTasks` at once. Waiting for a
   slot never blocks the stream, so cancellations still arrive.
 - **Exactly one report per task**: the handler's result → `CompleteTask`; a `*worker.BPMNError` →

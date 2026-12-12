@@ -73,8 +73,9 @@ type Worker struct {
 	Registrations      []Registration
 	MaxConcurrentTasks int           // default 32
 	ReconnectDelay     time.Duration // default 5s
-	// The engine sends a heartbeat every few seconds; a stream silent for this long is treated as
-	// dead and re-opened. Default 30s.
+	// A stream silent for this long is treated as dead (a half-open connection) and re-opened.
+	// Keep it well above the engine's Fleans:ExternalTasks:HeartbeatInterval (15s by default), or
+	// the worker drops the stream, and with it every running task, between heartbeats. Default 60s.
 	IdleTimeout time.Duration
 	Logger      *slog.Logger
 
@@ -98,7 +99,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		w.ReconnectDelay = 5 * time.Second
 	}
 	if w.IdleTimeout <= 0 {
-		w.IdleTimeout = 30 * time.Second
+		w.IdleTimeout = 60 * time.Second
 	}
 	if w.Logger == nil {
 		w.Logger = slog.Default()
@@ -107,6 +108,9 @@ func (w *Worker) Run(ctx context.Context) error {
 	for _, r := range w.Registrations {
 		if r.TaskType == "" || r.Handler == nil {
 			return errors.New("worker: every Registration needs a TaskType and a Handler")
+		}
+		if _, dup := w.handlers[r.TaskType]; dup {
+			return fmt.Errorf("worker: task type %q is registered twice", r.TaskType)
 		}
 		w.handlers[r.TaskType] = r.Handler
 	}
@@ -164,10 +168,16 @@ func (w *Worker) subscribeOnce(ctx context.Context, request *pb.SubscribeRequest
 
 		switch c := command.Command.(type) {
 		case *pb.WorkerCommand_Task:
+			// Register the task's cancel func before reading the next command, so a cancellation
+			// sent right after the assignment always finds it.
+			taskCtx, cancelTask := context.WithCancel(connCtx)
+			w.running.Store(c.Task.TaskToken, cancelTask)
 			tasks.Add(1)
 			go func() {
 				defer tasks.Done()
-				w.runTask(connCtx, c.Task, slots)
+				defer w.running.Delete(c.Task.TaskToken)
+				defer cancelTask()
+				w.runTask(connCtx, taskCtx, c.Task, slots)
 			}()
 		case *pb.WorkerCommand_Cancel:
 			if stop, ok := w.running.Load(c.Cancel.TaskToken); ok {
@@ -180,12 +190,9 @@ func (w *Worker) subscribeOnce(ctx context.Context, request *pb.SubscribeRequest
 	}
 }
 
-func (w *Worker) runTask(connCtx context.Context, assignment *pb.TaskAssignment, slots chan struct{}) {
-	taskCtx, cancel := context.WithCancel(connCtx)
-	defer cancel()
-	w.running.Store(assignment.TaskToken, cancel)
-	defer w.running.Delete(assignment.TaskToken)
-
+// runTask runs one assignment under taskCtx (cancelled by a TaskCancellation) and reports its
+// outcome under connCtx.
+func (w *Worker) runTask(connCtx, taskCtx context.Context, assignment *pb.TaskAssignment, slots chan struct{}) {
 	// Wait for a free slot without blocking the stream, so cancellations still get through.
 	select {
 	case slots <- struct{}{}:

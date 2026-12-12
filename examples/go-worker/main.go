@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"os"
 	"os/signal"
@@ -67,7 +68,7 @@ func run(logger *slog.Logger) error {
 	if port == "" {
 		port = map[string]string{"http": "80", "https": "443"}[engine.Scheme]
 	}
-	conn, err := grpc.NewClient(engine.Hostname()+":"+port, options...)
+	conn, err := grpc.NewClient(net.JoinHostPort(engine.Hostname(), port), options...)
 	if err != nil {
 		return err
 	}

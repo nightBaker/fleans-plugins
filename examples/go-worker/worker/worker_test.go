@@ -272,3 +272,48 @@ func TestResubscribesWhenTheStreamDrops(t *testing.T) {
 		t.Fatalf("expected CompleteTask after re-subscribing, got %#v", c)
 	}
 }
+
+func TestCancellationRightAfterAssignmentIsNotLost(t *testing.T) {
+	// Arrange: the handler finishes on its own after 2 s unless it is cancelled.
+	engine := start(t, func(ctx context.Context, _ Task) (map[string]any, error) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(2 * time.Second):
+			return map[string]any{}, nil
+		}
+	})
+	receive(t, engine.subscribed)
+
+	// Act: the cancellation follows the assignment on the stream with no pause.
+	engine.commands <- assign("t1", `{}`)
+	engine.commands <- &pb.WorkerCommand{Command: &pb.WorkerCommand_Cancel{Cancel: &pb.TaskCancellation{TaskToken: "t1"}}}
+
+	// Assert
+	select {
+	case report := <-engine.reports:
+		t.Fatalf("cancelled task was reported: %#v", report)
+	case <-time.After(3 * time.Second):
+	}
+}
+
+func TestDuplicateTaskTypeIsRejected(t *testing.T) {
+	// Arrange
+	handler := func(context.Context, Task) (map[string]any, error) { return nil, nil }
+	w := &Worker{
+		Client: pb.NewExternalTaskWorkerClient(nil),
+		Name:   "test-worker",
+		Registrations: []Registration{
+			{TaskType: "go-greet", Handler: handler},
+			{TaskType: "go-greet", Handler: handler},
+		},
+	}
+
+	// Act
+	err := w.Run(context.Background())
+
+	// Assert
+	if err == nil {
+		t.Fatal("expected an error for a task type registered twice")
+	}
+}
