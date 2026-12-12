@@ -36,6 +36,9 @@ project + its one-line extension + one line in the host + a row in the README pl
 
 - `FleansVersion` in `Directory.Build.props` pins the `Fleans.ExternalTasks.Sdk` package plugins compile
   against; bump it after each Fleans release. All plugins share one version (`VersionPrefix`).
+  The Go example (`examples/go-worker`, its own module and `go-example.yml` job, not in the image)
+  keeps a copy of `external_task_worker.proto` that CI diffs against that Fleans tag: after a bump
+  that changes the protocol, copy it and run `examples/go-worker/generate.sh`.
 - Plugin code follows Fleans' conventions: `[LoggerMessage]` logging, MSTest with AAA.
 - Delivery is at-least-once: handlers are idempotent, keyed by `ExternalTaskContext.ActivityInstanceId`.
 - Workflow actions are pinned by commit SHA with a `# vX.Y.Z` comment (Dependabot bumps them); each

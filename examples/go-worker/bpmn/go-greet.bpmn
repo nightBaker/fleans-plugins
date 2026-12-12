@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs the Go example worker's "go-greet" task. Start it with the variable "name":
+     any name ends at "Greeted" with the variable greeting = "Hello, <name>!";
+     "nobody" makes the worker fail with BPMN error GREET_REFUSED, caught by the boundary event. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+                  id="defs_go_greet" targetNamespace="http://fleans.io/bpmn">
+  <bpmn:error id="err_refused" name="Greet refused" errorCode="GREET_REFUSED" />
+  <bpmn:process id="go-greet-example" name="Go worker example" isExecutable="true">
+    <bpmn:startEvent id="start" />
+    <bpmn:serviceTask id="greet" name="Greet">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="go-greet" />
+        <zeebe:ioMapping>
+          <zeebe:input source="=name" target="name" />
+          <zeebe:output source="=greeting" target="greeting" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="refused" name="Refused" attachedToRef="greet">
+      <bpmn:errorEventDefinition errorRef="err_refused" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="greeted" name="Greeted" />
+    <bpmn:endEvent id="not_greeted" name="Not greeted" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="greet" />
+    <bpmn:sequenceFlow id="f2" sourceRef="greet" targetRef="greeted" />
+    <bpmn:sequenceFlow id="f3" sourceRef="refused" targetRef="not_greeted" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diag">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="go-greet-example">
+      <bpmndi:BPMNShape id="s_start" bpmnElement="start"><dc:Bounds x="100" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_greet" bpmnElement="greet"><dc:Bounds x="200" y="78" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_refused" bpmnElement="refused"><dc:Bounds x="232" y="140" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_greeted" bpmnElement="greeted"><dc:Bounds x="370" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_not_greeted" bpmnElement="not_greeted"><dc:Bounds x="370" y="220" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="e_f1" bpmnElement="f1"><di:waypoint x="136" y="118" /><di:waypoint x="200" y="118" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_f2" bpmnElement="f2"><di:waypoint x="300" y="118" /><di:waypoint x="370" y="118" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_f3" bpmnElement="f3"><di:waypoint x="250" y="176" /><di:waypoint x="250" y="238" /><di:waypoint x="370" y="238" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

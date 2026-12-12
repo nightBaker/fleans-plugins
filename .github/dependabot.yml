@@ -11,3 +11,11 @@ updates:
       github-actions:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+  # The Go example's modules (grpc, protobuf), one grouped PR a week.
+  - package-ecosystem: gomod
+    directory: /examples/go-worker
+    schedule:
+      interval: weekly
+    groups:
+      go-worker:
+        patterns: ["*"]
