@@ -28,5 +28,5 @@ See the [repository README](https://github.com/nightBaker/fleans-plugins/blob/ma
 for the ready-to-run worker, configuration, and differences from Camunda 7. For example, incidents
 are opt-in (`CamundaExternalTasks:Incidents = true`); otherwise `retries = 0`
 fails the activity.
-Requires Fleans 1.0.2-beta or later.
+Requires Fleans 1.0.3-beta or later.
 
