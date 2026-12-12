@@ -12,13 +12,15 @@
          1.0.1-beta: built on Fleans.ExternalTasks.Sdk 1.0.1-beta.
          1.0.2-beta: built on Fleans.ExternalTasks.Sdk 1.0.2-beta; the host can get its token with a
            client-credentials grant (Fleans:ExternalTaskWorker:ClientCredentials).
+         1.0.3-beta: built on Fleans.ExternalTasks.Sdk 1.0.3-beta, which emits the fleans.task.execute
+           spans; the host exports traces and metrics over OTLP.
          Tracks the Fleans engine release the plugins are built against. -->
-    <VersionPrefix>1.0.2</VersionPrefix>
+    <VersionPrefix>1.0.3</VersionPrefix>
     <VersionSuffix>beta</VersionSuffix>
     <!-- The Fleans.ExternalTasks.Sdk package the plugins compile against. 0.11.0 is the first with
          ExternalTaskHandler.Deferred and scheme wildcards (nightBaker/fleans#1013), and the first
          engine that runs custom tasks on gRPC workers only. -->
-    <FleansVersion>1.0.2-beta</FleansVersion>
+    <FleansVersion>1.0.3-beta</FleansVersion>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
