@@ -61,6 +61,7 @@ jobs:
           {
             echo "- NuGet: [\`Fleans.Plugins.CamundaExternalTask\` $VERSION](https://www.nuget.org/packages/Fleans.Plugins.CamundaExternalTask/$VERSION)"
             echo "- NuGet: [\`Fleans.Plugins.RestCaller\` $VERSION](https://www.nuget.org/packages/Fleans.Plugins.RestCaller/$VERSION)"
+            echo "- NuGet: [\`Fleans.Plugins.JavaScript\` $VERSION](https://www.nuget.org/packages/Fleans.Plugins.JavaScript/$VERSION)"
             echo "- Image (every plugin): \`ghcr.io/nightbaker/fleans-plugins:$VERSION\`"
           } > notes.md
           gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --verify-tag --generate-notes --notes-file notes.md $prerelease
